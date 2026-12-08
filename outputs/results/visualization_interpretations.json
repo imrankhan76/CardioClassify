@@ -1,0 +1,14 @@
+{
+  "01_target_distribution": "The plot shows the observed count of positive and negative records in the dataset.",
+  "02_age_distribution": "The histogram summarizes the observed age distribution after converting days to years.",
+  "03_age_by_target": "The overlaid distributions compare ages for the two target classes and indicate association only.",
+  "04_gender_by_target": "The plot compares target counts within each dataset gender code; code meanings should not be inferred without documentation.",
+  "05_height_weight_distributions": "These histograms display the observed height and weight distributions after validity screening.",
+  "06_blood_pressure_distributions": "The plots show the cleaned systolic and diastolic blood pressure distributions.",
+  "07_cholesterol_by_target": "The count plot compares cardiovascular target status across cholesterol categories.",
+  "08_glucose_by_target": "The count plot summarizes target status across glucose categories.",
+  "09_smoking_alcohol_by_target": "These plots show binary smoking and alcohol indicator counts by target.",
+  "10_activity_by_target": "The plot compares cardiovascular target counts for physical activity indicators.",
+  "11_correlation_heatmap": "The heatmap summarizes linear associations only; correlation does not establish causation.",
+  "12_bmi_distribution": "The BMI distribution reflects the BMI feature derived from height and weight."
+}

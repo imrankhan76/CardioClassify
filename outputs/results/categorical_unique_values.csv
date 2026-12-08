@@ -1,0 +1,15 @@
+column,value,count
+gender,1,45530
+gender,2,24470
+cholesterol,1,52385
+cholesterol,2,9549
+cholesterol,3,8066
+gluc,1,59479
+gluc,2,5190
+gluc,3,5331
+smoke,0,63831
+smoke,1,6169
+alco,0,66236
+alco,1,3764
+active,0,13739
+active,1,56261

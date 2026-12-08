@@ -1,0 +1,8 @@
+{
+  "initial_rows": 70000,
+  "duplicate_rows_removed": 0,
+  "duplicate_ids_in_original": 0,
+  "invalid_or_inconsistent_rows_removed": 1388,
+  "remaining_rows": 68612,
+  "cleaning_note": "Conservative physiological validity bounds were applied. No interquartile-range outlier removal was used."
+}
