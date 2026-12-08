@@ -35,97 +35,158 @@ MODEL_FEATURES = [
 
 LEVELS = {1: "Normal", 2: "Above normal", 3: "Well above normal"}
 
-# Palette
-INK = "#12263A"
-TEAL = "#0E7C86"
-CORAL = "#E4572E"
-MIST = "#F4F7F8"
-LINE = "#DCE4E8"
-MUTED = "#5B6B79"
+# Accent colours chosen to stay readable on BOTH light and dark backgrounds.
+TEAL = "#14A3AF"
+CORAL = "#F26B3A"
+INDIGO = "#7C86E8"
+AMBER = "#F2A541"
 
 st.set_page_config(
-    page_title="Cardiovascular Risk Classifier",
+    page_title="CardioClassify",
     page_icon="❤️",
     layout="wide",
+    initial_sidebar_state="collapsed",
 )
 
 # ----------------------------------------------------------------------------
-# Styling
+# Small compatibility helpers (work across Streamlit versions)
 # ----------------------------------------------------------------------------
-st.markdown(
-    f"""
-    <style>
-    @import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+toggle = getattr(st, "toggle", st.checkbox)
 
-    html, body, [class*="css"], .stApp {{
-        font-family: 'Manrope', system-ui, sans-serif;
-        color: {INK};
-    }}
-    #MainMenu, footer, header[data-testid="stHeader"] {{visibility: hidden; height: 0;}}
-    [data-testid="stSidebar"] {{display: none;}}
-    .block-container {{max-width: 1100px; padding: 2rem 1.5rem 3rem;}}
 
-    /* Header */
-    .topbar {{display:flex; align-items:center; justify-content:space-between;
-              padding-bottom: 1.1rem; border-bottom: 1px solid {LINE}; margin-bottom: 1.2rem;}}
-    .brand {{font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em;}}
-    .brand span {{color: {TEAL};}}
-    .tagline {{color: {MUTED}; font-size: .9rem;}}
+def html(markup: str) -> None:
+    """Render HTML safely. Lines are stripped so Markdown never treats
+    indented HTML as a code block."""
+    flat = "".join(line.strip() for line in markup.strip().splitlines())
+    st.markdown(flat, unsafe_allow_html=True)
 
-    /* Tabs */
-    .stTabs [data-baseweb="tab-list"] {{gap: 6px; border-bottom: 1px solid {LINE};}}
-    .stTabs [data-baseweb="tab"] {{
-        height: 44px; padding: 0 18px; font-weight: 600; color: {MUTED};
-        border-radius: 10px 10px 0 0;
-    }}
-    .stTabs [aria-selected="true"] {{color: {TEAL};}}
-    .stTabs [data-baseweb="tab-highlight"] {{background-color: {TEAL}; height: 3px;}}
 
-    /* Metrics */
-    [data-testid="stMetric"] {{
-        background: {MIST}; border: 1px solid {LINE};
-        padding: 16px 18px; border-radius: 12px;
-    }}
-    [data-testid="stMetricLabel"] {{color: {MUTED}; font-weight: 600;}}
-    [data-testid="stMetricValue"] {{font-weight: 800; letter-spacing: -0.02em;}}
+def show_df(df, **kwargs) -> None:
+    try:
+        st.dataframe(df, width="stretch", **kwargs)
+    except TypeError:
+        st.dataframe(df, use_container_width=True, **kwargs)
 
-    /* Headings */
-    h2, h3 {{letter-spacing: -0.02em; font-weight: 800;}}
-    .section-title {{font-size: 1.15rem; font-weight: 800; margin: 1.6rem 0 .6rem;}}
-    .lead {{font-size: 1.05rem; color: {MUTED}; max-width: 70ch; line-height: 1.65;}}
 
-    /* Best model banner */
-    .best {{
-        display:flex; align-items:center; gap: 14px; background: {INK}; color: #fff;
-        border-radius: 14px; padding: 18px 22px; margin: 1rem 0;
-    }}
-    .best .score {{font-size: 2rem; font-weight: 800; color: #6FD6DE; letter-spacing:-0.02em;}}
-    .best .name {{font-weight: 700; font-size: 1.05rem;}}
-    .best .sub {{color: #A9B8C6; font-size: .85rem;}}
+def show_chart(chart) -> None:
+    try:
+        st.altair_chart(chart, width="stretch")
+    except TypeError:
+        st.altair_chart(chart, use_container_width=True)
 
-    /* Prediction result */
-    .result {{border-radius: 16px; padding: 24px; border: 1px solid {LINE}; background: #fff;}}
-    .result.pos {{border-left: 6px solid {CORAL};}}
-    .result.neg {{border-left: 6px solid {TEAL};}}
-    .result .verdict {{font-size: 1.5rem; font-weight: 800; letter-spacing:-0.02em;}}
-    .result .prob {{font-size: 2.6rem; font-weight: 800; letter-spacing:-0.03em;}}
-    .bar {{height: 10px; background: {LINE}; border-radius: 99px; overflow: hidden; margin-top: 10px;}}
-    .bar > div {{height: 100%; border-radius: 99px;}}
-    .small {{color: {MUTED}; font-size: .85rem;}}
 
-    /* Buttons */
-    .stButton > button, .stFormSubmitButton > button {{
-        background: {TEAL}; color: #fff; border: 0; border-radius: 10px;
-        font-weight: 700; padding: .6rem 1.4rem;
-    }}
-    .stButton > button:hover, .stFormSubmitButton > button:hover {{background: #0A636B; color:#fff;}}
-    .stDownloadButton > button {{border-radius: 10px; font-weight: 700;}}
+def stat_grid(items) -> None:
+    """Responsive stat cards. items: (label, value) or (label, value, sub)."""
+    cells = ""
+    for item in items:
+        label, value = item[0], item[1]
+        sub = item[2] if len(item) > 2 else ""
+        sub_html = f'<div class="stat-sub">{sub}</div>' if sub else ""
+        cells += (
+            f'<div class="stat"><div class="stat-label">{label}</div>'
+            f'<div class="stat-value">{value}</div>{sub_html}</div>'
+        )
+    html(f'<div class="stat-grid">{cells}</div>')
 
-    .note {{color: {MUTED}; font-size: .82rem; border-top: 1px solid {LINE};
-            margin-top: 2.5rem; padding-top: 1rem;}}
-    </style>
-    """,
-    unsafe_allow_html=True,
+
+def section(title: str) -> None:
+    html(f'<div class="section-title">{title}</div>')
+
+
+# ----------------------------------------------------------------------------
+# Styling  (neutral translucent colours => works in light and dark themes)
+# ----------------------------------------------------------------------------
+html(
+    """
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
+html, body, .stApp, [class*="css"] { font-family: 'Manrope', system-ui, sans-serif; }
+
+/* Layout */
+.block-container { max-width: 1100px; padding: 3.5rem 1.5rem 3rem; }
+footer, [data-testid="stToolbar"] .stDeployButton, .stAppDeployButton { display: none !important; }
+header[data-testid="stHeader"] { background: transparent; }
+[data-testid="stSidebar"], [data-testid="collapsedControl"] { display: none; }
+
+/* Header */
+.topbar { display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  flex-wrap: wrap; padding-bottom: 14px; border-bottom: 1px solid rgba(128,128,128,.28); margin-bottom: 8px; }
+.brand { font-size: 1.4rem; font-weight: 800; letter-spacing: -0.02em; }
+.brand span { color: #14A3AF; }
+.tagline { opacity: .65; font-size: .88rem; }
+
+/* Tabs */
+.stTabs [data-baseweb="tab-list"] { gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.stTabs [data-baseweb="tab-list"]::-webkit-scrollbar { display: none; }
+.stTabs [data-baseweb="tab"] { height: 46px; padding: 0 16px; font-weight: 700; white-space: nowrap; }
+.stTabs [data-baseweb="tab"] p { opacity: .6; font-weight: 700; }
+.stTabs [aria-selected="true"] p { opacity: 1; }
+.stTabs [data-baseweb="tab-highlight"] { background-color: #14A3AF; height: 3px; }
+
+/* Typography */
+h2 { font-size: clamp(1.45rem, 4.2vw, 2rem) !important; font-weight: 800 !important;
+  letter-spacing: -0.02em; line-height: 1.2 !important; padding-top: .6rem !important; }
+.lead { font-size: 1.02rem; opacity: .75; max-width: 68ch; line-height: 1.7; margin: 0 0 1rem; }
+.section-title { font-size: 1.1rem; font-weight: 800; margin: 1.6rem 0 .6rem; letter-spacing: -0.01em; }
+.small { font-size: .85rem; opacity: .7; }
+
+/* Stat cards */
+.stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px; margin: .4rem 0 1rem; }
+.stat { background: rgba(128,128,128,.09); border: 1px solid rgba(128,128,128,.24);
+  border-radius: 14px; padding: 14px 16px; min-width: 0; }
+.stat-label { font-size: .8rem; font-weight: 600; opacity: .68; }
+.stat-value { font-size: 1.55rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.25; margin-top: 2px; }
+.stat-sub { font-size: .78rem; opacity: .65; margin-top: 2px; }
+
+/* Best-model banner (own colours, readable on any theme) */
+.best { display: flex; align-items: center; gap: 16px; background: #0F2233; color: #fff;
+  border: 1px solid rgba(255,255,255,.14); border-radius: 16px; padding: 18px 22px; margin: .4rem 0 1.2rem; }
+.best .score { font-size: 2.1rem; font-weight: 800; color: #6FD6DE; letter-spacing: -0.03em; }
+.best .name { font-weight: 700; font-size: 1.02rem; }
+.best .sub { color: #A9B8C6; font-size: .84rem; }
+
+/* Prediction result */
+.result { border-radius: 16px; padding: 22px; background: rgba(128,128,128,.08);
+  border: 1px solid rgba(128,128,128,.24); margin-top: 1rem; }
+.result.pos { border-left: 6px solid #F26B3A; }
+.result.neg { border-left: 6px solid #14A3AF; }
+.result .verdict { font-size: 1.35rem; font-weight: 800; letter-spacing: -0.02em; }
+.result .prob { font-size: 2.8rem; font-weight: 800; letter-spacing: -0.03em; line-height: 1.15; margin-top: 6px; }
+.bar { height: 10px; background: rgba(128,128,128,.28); border-radius: 99px; overflow: hidden; margin: 12px 0 10px; }
+.bar > div { height: 100%; border-radius: 99px; }
+
+/* Buttons */
+.stButton > button, .stFormSubmitButton > button {
+  background: #0E7C86; color: #fff; border: 0; border-radius: 12px;
+  font-weight: 700; padding: .65rem 1.5rem; width: 100%; }
+.stButton > button:hover, .stFormSubmitButton > button:hover { background: #0A636B; color: #fff; }
+.stButton > button p, .stFormSubmitButton > button p { color: #fff; }
+.stDownloadButton > button { border-radius: 12px; font-weight: 700; width: 100%; }
+
+/* Containers */
+[data-testid="stForm"] { border-radius: 16px; border: 1px solid rgba(128,128,128,.26); padding: 1.2rem; }
+[data-testid="stExpander"] { border-radius: 14px; border: 1px solid rgba(128,128,128,.26); }
+[data-testid="stFileUploader"] section { border-radius: 14px; }
+
+.note { font-size: .82rem; opacity: .7; border-top: 1px solid rgba(128,128,128,.28);
+  margin-top: 2.4rem; padding-top: 1rem; }
+
+/* Mobile */
+@media (max-width: 640px) {
+  .block-container { padding: 3.2rem .9rem 2rem; }
+  .tagline { display: none; }
+  .stat-value { font-size: 1.3rem; }
+  .stat { padding: 12px 13px; }
+  .best { padding: 14px 16px; gap: 12px; }
+  .best .score { font-size: 1.7rem; }
+  .result .prob { font-size: 2.3rem; }
+  [data-testid="stForm"] { padding: .9rem; }
+  .stTabs [data-baseweb="tab"] { padding: 0 12px; }
+}
+</style>
+"""
 )
 
 
@@ -287,32 +348,33 @@ def get_prediction(model_name: str, engineered: pd.DataFrame) -> tuple[list[int]
     return predictions, probabilities
 
 
-def result_card(prediction: int, probability: float, model_name: str) -> str:
+def result_card(prediction: int, probability: float, model_name: str, bmi: float) -> None:
     positive = prediction == 1
     color = CORAL if positive else TEAL
     verdict = "Disease pattern recorded" if positive else "No disease pattern recorded"
-    return f"""
-    <div class="result {'pos' if positive else 'neg'}">
-        <div class="small">{model_name}</div>
-        <div class="verdict">{verdict}</div>
-        <div class="prob" style="color:{color}">{probability:.1%}</div>
-        <div class="small">Probability of the positive class</div>
-        <div class="bar"><div style="width:{probability*100:.1f}%; background:{color}"></div></div>
-    </div>
-    """
+    html(
+        f"""
+<div class="result {'pos' if positive else 'neg'}">
+<div class="small">{model_name}</div>
+<div class="verdict">{verdict}</div>
+<div class="prob" style="color:{color}">{probability:.1%}</div>
+<div class="bar"><div style="width:{probability * 100:.1f}%; background:{color}"></div></div>
+<div class="small">Probability of the positive class &nbsp;|&nbsp; BMI {bmi:.1f}</div>
+</div>
+"""
+    )
 
 
 # ----------------------------------------------------------------------------
-# Header
+# Header + navigation
 # ----------------------------------------------------------------------------
-st.markdown(
+html(
     """
-    <div class="topbar">
-        <div class="brand">Cardio<span>Classify</span></div>
-        <div class="tagline">Logistic Regression · Decision Tree · Random Forest</div>
-    </div>
-    """,
-    unsafe_allow_html=True,
+<div class="topbar">
+<div class="brand">Cardio<span>Classify</span></div>
+<div class="tagline">Logistic Regression · Decision Tree · Random Forest</div>
+</div>
+"""
 )
 
 tab_overview, tab_data, tab_models, tab_predict = st.tabs(
@@ -327,34 +389,31 @@ audit = load_audit()
 # ----------------------------------------------------------------------------
 with tab_overview:
     st.markdown("## Predicting cardiovascular disease from routine health data")
-    st.markdown(
-        '<p class="lead">This project compares three classifiers on a public dataset of '
-        "70,000 patient records. Each model predicts whether a patient has cardiovascular "
-        "disease using age, body measurements, blood pressure, lab categories, and lifestyle habits.</p>",
-        unsafe_allow_html=True,
+    html(
+        '<p class="lead">Three classifiers are compared on a public dataset of patient records. '
+        "Each model uses age, body measurements, blood pressure, lab categories and lifestyle "
+        "habits to predict whether cardiovascular disease is present.</p>"
     )
 
-    source_rows = audit.get("initial_rows", 70000)
-    clean_rows = audit.get("remaining_rows", 68612)
-    c1, c2, c3, c4 = st.columns(4)
-    c1.metric("Source records", f"{source_rows:,}")
-    c2.metric("After cleaning", f"{clean_rows:,}")
-    c3.metric("Models compared", "3")
-    c4.metric("Test split", "20%")
+    stat_grid([
+        ("Source records", f"{audit.get('initial_rows', 70000):,}"),
+        ("After cleaning", f"{audit.get('remaining_rows', 68612):,}"),
+        ("Models compared", "3"),
+        ("Test split", "20%"),
+    ])
 
     if not metrics.empty:
         best = metrics.sort_values("roc_auc", ascending=False).iloc[0]
-        st.markdown(
+        html(
             f"""
-            <div class="best">
-                <div class="score">{best['roc_auc']:.3f}</div>
-                <div>
-                    <div class="name">{best['model']} has the best ROC-AUC</div>
-                    <div class="sub">Measured on the held-out test set</div>
-                </div>
-            </div>
-            """,
-            unsafe_allow_html=True,
+<div class="best">
+<div class="score">{best['roc_auc']:.3f}</div>
+<div>
+<div class="name">{best['model']} has the best ROC-AUC</div>
+<div class="sub">Measured on the held-out test set</div>
+</div>
+</div>
+"""
         )
 
     col_a, col_b = st.columns(2)
@@ -390,49 +449,46 @@ with tab_data:
     if raw.empty:
         st.info("Place the original file at `data/raw/cardio_train.csv` to see dataset details.")
     else:
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Rows", f"{len(raw):,}")
-        c2.metric("Columns", len(raw.columns))
-        c3.metric("Missing values", int(raw.isna().sum().sum()))
+        stat_grid([
+            ("Rows", f"{len(raw):,}"),
+            ("Columns", f"{len(raw.columns)}"),
+            ("Missing values", f"{int(raw.isna().sum().sum())}"),
+        ])
 
-        left, right = st.columns([1, 1])
-        with left:
-            st.markdown('<div class="section-title">Target distribution</div>', unsafe_allow_html=True)
-            dist = (
-                raw["cardio"].value_counts().sort_index()
-                .rename(index={0: "No disease", 1: "Disease"})
-                .rename_axis("Class").reset_index(name="Patients")
+        section("Target distribution")
+        dist = (
+            raw["cardio"].value_counts().sort_index()
+            .rename(index={0: "No disease", 1: "Disease"})
+            .rename_axis("Class").reset_index(name="Patients")
+        )
+        chart = (
+            alt.Chart(dist)
+            .mark_bar(cornerRadiusEnd=6, size=26)
+            .encode(
+                y=alt.Y("Class:N", title=None, sort=["No disease", "Disease"]),
+                x=alt.X("Patients:Q", title=None),
+                color=alt.Color(
+                    "Class:N", legend=None,
+                    scale=alt.Scale(domain=["No disease", "Disease"], range=[TEAL, CORAL]),
+                ),
+                tooltip=["Class", alt.Tooltip("Patients:Q", format=",")],
             )
-            chart = (
-                alt.Chart(dist)
-                .mark_bar(cornerRadiusEnd=6, size=46)
-                .encode(
-                    x=alt.X("Class:N", title=None, axis=alt.Axis(labelAngle=0)),
-                    y=alt.Y("Patients:Q", title=None),
-                    color=alt.Color(
-                        "Class:N", legend=None,
-                        scale=alt.Scale(domain=["No disease", "Disease"], range=[TEAL, CORAL]),
-                    ),
-                    tooltip=["Class", "Patients"],
-                )
-                .properties(height=260)
-            )
-            st.altair_chart(chart, use_container_width=True)
+            .properties(height=130)
+        )
+        show_chart(chart)
 
-        with right:
-            st.markdown('<div class="section-title">Cleaning audit</div>', unsafe_allow_html=True)
-            if audit:
-                a1, a2 = st.columns(2)
-                a1.metric("Before", f"{audit['initial_rows']:,}")
-                a2.metric("After", f"{audit['remaining_rows']:,}")
-                st.metric("Removed as invalid or inconsistent",
-                          f"{audit['invalid_or_inconsistent_rows_removed']:,}")
-                st.caption(audit.get("cleaning_note", ""))
-            else:
-                st.caption("Cleaning audit file not found.")
+        if audit:
+            section("Cleaning audit")
+            stat_grid([
+                ("Before cleaning", f"{audit['initial_rows']:,}"),
+                ("Removed", f"{audit['invalid_or_inconsistent_rows_removed']:,}", "invalid or inconsistent"),
+                ("After cleaning", f"{audit['remaining_rows']:,}"),
+            ])
+            if audit.get("cleaning_note"):
+                st.caption(audit["cleaning_note"])
 
         with st.expander("Preview first 10 rows"):
-            st.dataframe(add_gender_labels(raw.head(10)), use_container_width=True, hide_index=True)
+            show_df(add_gender_labels(raw.head(10)), hide_index=True)
 
 # ----------------------------------------------------------------------------
 # Models
@@ -452,6 +508,14 @@ with tab_models:
             "f1_score": "F1", "roc_auc": "ROC-AUC",
         }
 
+        section("Best model per metric")
+        leaders = []
+        for col in score_cols:
+            row = metrics.loc[metrics[col].idxmax()]
+            leaders.append((pretty[col], f"{row[col]:.3f}", row["model"]))
+        stat_grid(leaders)
+
+        section("All scores")
         long = (
             metrics.melt(id_vars="model", value_vars=score_cols, var_name="Metric", value_name="Score")
             .assign(Metric=lambda d: d["Metric"].map(pretty))
@@ -460,41 +524,42 @@ with tab_models:
             alt.Chart(long)
             .mark_bar(cornerRadiusEnd=4)
             .encode(
-                x=alt.X("Metric:N", title=None, sort=list(pretty.values()),
-                        axis=alt.Axis(labelAngle=0)),
-                xOffset="model:N",
-                y=alt.Y("Score:Q", scale=alt.Scale(domain=[0.5, 0.9]), title=None),
+                y=alt.Y(
+                    "Metric:N", title=None, sort=list(pretty.values()),
+                    scale=alt.Scale(paddingInner=0.35, paddingOuter=0.15),
+                    axis=alt.Axis(labelPadding=14, labelLimit=200, ticks=False, domain=False),
+                ),
+                yOffset=alt.YOffset("model:N", sort=["Random Forest", "Logistic Regression", "Decision Tree"]),
+                x=alt.X(
+                    "Score:Q", scale=alt.Scale(domain=[0.5, 0.9]), title=None,
+                    axis=alt.Axis(format=".2f", tickCount=9, labelPadding=8, labelOverlap=True),
+                ),
                 color=alt.Color(
                     "model:N", title=None,
                     scale=alt.Scale(
                         domain=["Random Forest", "Logistic Regression", "Decision Tree"],
-                        range=[TEAL, INK, "#9AB3C2"],
+                        range=[TEAL, INDIGO, AMBER],
                     ),
-                    legend=alt.Legend(orient="top"),
+                    legend=alt.Legend(orient="top", columns=1 if False else 3),
                 ),
                 tooltip=["model", "Metric", alt.Tooltip("Score:Q", format=".4f")],
             )
-            .properties(height=320)
+            .properties(height=420, padding={"left": 10, "right": 20, "top": 10, "bottom": 20})
         )
-        st.altair_chart(chart, use_container_width=True)
+        show_chart(chart)
 
-        st.markdown('<div class="section-title">Scores</div>', unsafe_allow_html=True)
+        section("Detailed table")
         table = metrics[["model"] + score_cols + ["cv_roc_auc"]].rename(
             columns={**pretty, "model": "Model", "cv_roc_auc": "CV ROC-AUC"}
         )
-        st.dataframe(
-            table.style.format({c: "{:.4f}" for c in table.columns if c != "Model"})
-            .highlight_max(subset=[c for c in table.columns if c != "Model"], color="#CDEFF1"),
-            use_container_width=True,
-            hide_index=True,
+        value_cols = [c for c in table.columns if c != "Model"]
+        styled = (
+            table.style
+            .format({c: "{:.4f}" for c in value_cols})
+            .highlight_max(subset=value_cols, props="background-color: rgba(20,163,175,.38); font-weight: 700;")
         )
-        st.caption("The highlighted cell marks the best score in each column.")
-
-        leaders = []
-        for col in score_cols:
-            row = metrics.loc[metrics[col].idxmax()]
-            leaders.append(f"**{pretty[col]}**: {row['model']} ({row[col]:.4f})")
-        st.markdown("  \n".join(leaders))
+        show_df(styled, hide_index=True)
+        st.caption("Highlighted cells mark the best score in each column.")
 
 # ----------------------------------------------------------------------------
 # Predict
@@ -522,9 +587,9 @@ with tab_predict:
                 gluc = st.selectbox("Glucose", [1, 2, 3], format_func=LEVELS.get)
             with c3:
                 st.markdown("**Lifestyle**")
-                smoke = st.toggle("Smoker")
-                alco = st.toggle("Drinks alcohol")
-                active = st.toggle("Physically active", value=True)
+                smoke = toggle("Smoker")
+                alco = toggle("Drinks alcohol")
+                active = toggle("Physically active", value=True)
 
             submitted = st.form_submit_button("Run prediction")
 
@@ -553,9 +618,7 @@ with tab_predict:
                 except Exception as exc:
                     st.error(f"Prediction could not be generated: {exc}")
                 else:
-                    r1, r2 = st.columns([2, 1])
-                    r1.markdown(result_card(pred[0], prob[0], model_name), unsafe_allow_html=True)
-                    r2.metric("BMI (calculated)", f"{bmi:.1f}")
+                    result_card(pred[0], prob[0], model_name, bmi)
 
     with sub_csv:
         st.caption(
@@ -591,15 +654,14 @@ with tab_predict:
                         ]
                         output["Positive_Class_Probability"] = probabilities
 
-                        n_pos = int(sum(predictions))
-                        m1, m2, m3 = st.columns(3)
-                        m1.metric("Records scored", f"{len(output):,}")
-                        m2.metric("Disease recorded", f"{n_pos:,}")
-                        m3.metric("Average probability", f"{np.mean(probabilities):.1%}")
+                        stat_grid([
+                            ("Records scored", f"{len(output):,}"),
+                            ("Disease recorded", f"{int(sum(predictions)):,}"),
+                            ("Average probability", f"{np.mean(probabilities):.1%}"),
+                        ])
 
-                        st.dataframe(
+                        show_df(
                             add_gender_labels(output),
-                            use_container_width=True,
                             hide_index=True,
                             column_config={
                                 "Positive_Class_Probability": st.column_config.ProgressColumn(
@@ -617,8 +679,9 @@ with tab_predict:
 # ----------------------------------------------------------------------------
 # Footer
 # ----------------------------------------------------------------------------
-st.markdown(
-    '<div class="note"><strong>Academic use only.</strong> This app demonstrates machine learning '
-    "classification. It is not a medical diagnostic tool and does not replace professional medical advice.</div>",
-    unsafe_allow_html=True,
+html(
+    """
+<div class="note"><strong>Academic use only.</strong> This app demonstrates machine learning
+classification. It is not a medical diagnostic tool and does not replace professional medical advice.</div>
+"""
 )
